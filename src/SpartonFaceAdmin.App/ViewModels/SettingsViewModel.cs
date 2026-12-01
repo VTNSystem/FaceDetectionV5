@@ -57,13 +57,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _appState = appState;
         _toast = toast;
-        RefreshCameraDevices();
         ReloadFromAppState();
     }
 
     [RelayCommand]
     private void RefreshCameraDevices()
     {
+        int preferredIndex = SelectedUsbCamera?.Index ?? _appState.Settings.Camera.UsbCameraIndex;
         UsbCameras.Clear();
         var detected = CameraDeviceEnumerator.GetUsbCameras();
         if (detected.Count == 0)
@@ -75,6 +75,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             foreach (var cam in detected)
                 UsbCameras.Add(cam);
         }
+
+        SelectedUsbCamera = UsbCameras.FirstOrDefault(c => c.Index == preferredIndex) ?? UsbCameras.FirstOrDefault();
     }
 
     public void ReloadFromAppState()
@@ -94,7 +96,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         FaceTimeout = s.FaceDatabase.TimeoutSeconds;
 
         CameraSourceType = s.Camera.SourceType;
-        SelectedUsbCamera = UsbCameras.FirstOrDefault(c => c.Index == s.Camera.UsbCameraIndex) ?? UsbCameras.FirstOrDefault();
+        RefreshCameraDevices();
+
+        CameraDeviceInfo? matchedCam = UsbCameras.FirstOrDefault(c => c.Index == s.Camera.UsbCameraIndex);
+        if (matchedCam == null && UsbCameras.Count > 0)
+        {
+            matchedCam = UsbCameras[0];
+            if (s.Camera.SourceType == CameraSourceType.Usb && s.Camera.UsbCameraIndex != matchedCam.Index)
+            {
+                s.Camera.UsbCameraIndex = matchedCam.Index;
+                _appState.SaveSettings();
+            }
+        }
+        SelectedUsbCamera = matchedCam;
+
         SelectedResolution = Resolutions.FirstOrDefault(r => r.Width == s.Camera.UsbWidth && r.Height == s.Camera.UsbHeight)
                              ?? Resolutions[1];
 

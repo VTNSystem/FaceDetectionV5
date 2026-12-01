@@ -45,18 +45,35 @@ internal sealed class OpenCvCameraSource : ICameraCaptureSource
         }
         else
         {
-            _capture = new VideoCapture(_settings.UsbCameraIndex, VideoCaptureAPIs.DSHOW);
-            if (!_capture.IsOpened())
+            _capture = TryOpenUsbIndex(_settings.UsbCameraIndex);
+
+            // If the configured USB camera was disconnected, automatically fall back to the first available USB camera.
+            if (_capture == null)
             {
-                _capture.Dispose();
-                _capture = new VideoCapture(_settings.UsbCameraIndex, VideoCaptureAPIs.ANY);
+                var candidateIndices = CameraDeviceEnumerator.GetUsbCameras()
+                    .Select(c => c.Index)
+                    .Append(0)
+                    .Distinct()
+                    .Where(idx => idx != _settings.UsbCameraIndex);
+
+                foreach (int fallbackIndex in candidateIndices)
+                {
+                    _capture = TryOpenUsbIndex(fallbackIndex);
+                    if (_capture != null)
+                    {
+                        Serilog.Log.Warning(
+                            "Configured USB Camera #{ConfiguredIndex} is unavailable; automatically fell back to USB Camera #{FallbackIndex}.",
+                            _settings.UsbCameraIndex,
+                            fallbackIndex);
+                        _settings.UsbCameraIndex = fallbackIndex;
+                        break;
+                    }
+                }
             }
 
-            if (!_capture.IsOpened())
+            if (_capture == null)
             {
-                _capture.Dispose();
-                _capture = null;
-                throw new InvalidOperationException($"Cannot open USB Camera #{_settings.UsbCameraIndex}.");
+                throw new InvalidOperationException($"Cannot open USB Camera #{_settings.UsbCameraIndex} or any available fallback USB camera.");
             }
 
             _capture.Set(VideoCaptureProperties.FrameWidth, _settings.UsbWidth);
@@ -65,6 +82,21 @@ internal sealed class OpenCvCameraSource : ICameraCaptureSource
 
         _frameMat = new Mat();
         _bgrMat = new Mat();
+    }
+
+    private static VideoCapture? TryOpenUsbIndex(int index)
+    {
+        var cap = new VideoCapture(index, VideoCaptureAPIs.DSHOW);
+        if (cap.IsOpened())
+            return cap;
+
+        cap.Dispose();
+        cap = new VideoCapture(index, VideoCaptureAPIs.ANY);
+        if (cap.IsOpened())
+            return cap;
+
+        cap.Dispose();
+        return null;
     }
 
     public bool TryReadFrame(out CameraFrameData? frame)

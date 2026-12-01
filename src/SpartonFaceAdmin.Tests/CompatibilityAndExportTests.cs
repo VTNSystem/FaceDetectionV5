@@ -79,7 +79,7 @@ public sealed class CompatibilityAndExportTests
         {
             var exporter = new ExcelCardExporter();
             byte[] fakeJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
-            var items = new[] { new CardExportItem(101, "0525", "Bui Hong Thanh Thien", fakeJpeg) };
+            var items = new[] { new CardExportItem(101, "0525", "Bùi Hồng Thanh Thiện", fakeJpeg) };
 
             var saved = await exporter.ExportAsync(items, tempDir, excelPath);
             Assert.Single(saved);

@@ -29,7 +29,8 @@ public sealed class ExcelCardExporter
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                string baseName = $"{VietnameseTextHelper.SanitizeFileNamePart(item.EmpCode)} - {VietnameseTextHelper.SanitizeFileNamePart(item.EmpFullName)}";
+                string asciiFullName = VietnameseTextHelper.VniToEng(item.EmpFullName);
+                string baseName = $"{VietnameseTextHelper.SanitizeFileNamePart(item.EmpCode)} - {VietnameseTextHelper.SanitizeFileNamePart(asciiFullName)}";
                 duplicateCounter.TryGetValue(baseName, out int seenCount);
                 duplicateCounter[baseName] = seenCount + 1;
 
@@ -42,7 +43,7 @@ public sealed class ExcelCardExporter
                 string fullPath = Path.Combine(saveFolder, fileName);
                 File.WriteAllBytes(fullPath, item.FullImageBytes);
                 savedPaths.Add(fullPath);
-                rowsForExcel.Add((item.EmpCode, item.EmpFullName, fullPath));
+                rowsForExcel.Add((item.EmpCode, asciiFullName, fullPath));
             }
 
             if (!string.IsNullOrWhiteSpace(excelPath) && rowsForExcel.Count > 0)
@@ -84,14 +85,15 @@ public sealed class ExcelCardExporter
 
         foreach (var row in rows)
         {
-            string formatted = VietnameseTextHelper.FormatEmpDisplayName(row.EmpFullName);
+            string asciiFullName = VietnameseTextHelper.VniToEng(row.EmpFullName);
+            string formatted = VietnameseTextHelper.FormatEmpDisplayName(asciiFullName);
             string imageFull = string.IsNullOrWhiteSpace(row.ImagePath)
                 ? string.Empty
                 : Path.GetFullPath(row.ImagePath);
 
             ws.Cell(dataRow, 1).Value = row.EmpCode ?? string.Empty;
             ws.Cell(dataRow, 2).Value = formatted;
-            ws.Cell(dataRow, 3).Value = row.EmpFullName ?? string.Empty;
+            ws.Cell(dataRow, 3).Value = asciiFullName;
             ws.Cell(dataRow, 4).Value = imageFull;
             dataRow++;
         }
